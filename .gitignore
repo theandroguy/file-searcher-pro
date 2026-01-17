@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+#  Usually these files are written by a python script, and contain the binery number for your office platform.
+#  If you want to include it, un-comment it.
+# *.spec
+
+# Installer
+Output/
+
+# SQLite Databases
+*.db
+!file_searcher.db_example
+
+# Local configuration
+config.json
+
+# IDEs
+.idea/
+.vscode/
+
+# Project specific
+file_version_info.txt
+DocSearcher.spec
