@@ -13,9 +13,9 @@ class Indexer:
         self.files_indexed = 0
         self.total_docs_found = 0
 
-    def index_directory(self, root_path, callback=None):
+    def index_folders(self, folder_list, callback=None):
         """
-        Walk through the directory, parse supported files, and add to DB.
+        Walk through the list of directories, parse supported files, and add to DB.
         Runs in a separate thread.
         """
         self.stop_event.clear()
@@ -23,30 +23,34 @@ class Indexer:
         self.files_indexed = 0
         self.total_docs_found = 0
         
-        thread = threading.Thread(target=self._index_worker, args=(root_path, callback))
+        thread = threading.Thread(target=self._index_worker, args=(folder_list, callback))
         thread.start()
 
     def stop(self):
         self.stop_event.set()
 
-    def _index_worker(self, root_path, callback):
+    def _index_worker(self, folder_list, callback):
         supported_extensions = {'.docx', '.doc', '.xlsx', '.pptx'}
         
-        # First pass: Count files for progress bar
-        self.current_status = "Scanning directory..."
+        # First pass: Count files for progress bar across ALL folders
+        self.current_status = "Scanning directories..."
         if callback: callback("scanning", 0)
         
         all_files = []
-        for root, dirs, files in os.walk(root_path):
+        for root_path in folder_list:
             if self.stop_event.is_set(): break
-            for file in files:
-                # SKIP TEMPORARY FILES
-                if file.startswith('~$'):
-                    continue
-                    
-                ext = os.path.splitext(file)[1].lower()
-                if ext in supported_extensions:
-                    all_files.append(os.path.normpath(os.path.join(root, file)))
+            if not os.path.exists(root_path): continue
+            
+            for root, dirs, files in os.walk(root_path):
+                if self.stop_event.is_set(): break
+                for file in files:
+                    # SKIP TEMPORARY FILES
+                    if file.startswith('~$'):
+                        continue
+                        
+                    ext = os.path.splitext(file)[1].lower()
+                    if ext in supported_extensions:
+                        all_files.append(os.path.normpath(os.path.join(root, file)))
         
         self.total_docs_found = len(all_files)
         
@@ -98,8 +102,7 @@ class Indexer:
             except Exception as e:
                 print(f"Failed to index {file_path}: {e}")
 
-        # Cleanup: Remove files from DB that are no longer in the scanned directory
-        # (Only if we scanned a specific directory successfully without stopping)
+        # Cleanup: Remove files from DB that are no longer in ANY of the scanned directories
         if not self.stop_event.is_set():
             self.current_status = "Cleaning up index..."
             if callback: callback("indexing", 100, "Removing deleted files...")

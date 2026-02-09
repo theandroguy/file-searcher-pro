@@ -14,7 +14,10 @@ Searching through 100,000+ documents using standard OS search can be painfully s
 ## ✨ Features
 
 - **Multi-Format Support**: Search within `.docx`, `.doc`, `.xlsx`, and `.pptx` files.
-- **Fuzzy Search**: Intelligent matching that ranks results by relevance.
+- **Multiple Sources**: Index and search across multiple folders simultaneously.
+- **Fuzzy & Exact Search**: Toggle between fuzzy matching for typos or exact substring search for precision.
+- **Hindi Support**: Built-in support for Hindi text search with transliteration (e.g., type "namaste" -> searches "नमस्ते").
+- **Sorting Options**: Sort results by Relevance, Name, Date Newest, or Date Oldest.
 - **Real-time Monitoring**: Automatically detects new, modified, or deleted files using background watchers.
 - **Beautiful UI**: Modern, dark-themed interface built with `CustomTkinter`.
 - **Fast Indexing**: Efficiently processes thousands of files with progress tracking.

@@ -6,9 +6,11 @@ DB_NAME = "file_searcher.db"
 class Database:
     def __init__(self, db_path=None):
         if db_path is None:
-            # Create DB in the same directory as this script by default
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            self.db_path = os.path.join(base_dir, DB_NAME)
+            # Store in Local AppData for the current user
+            app_data = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), "DocSearcher")
+            if not os.path.exists(app_data):
+                os.makedirs(app_data)
+            self.db_path = os.path.join(app_data, DB_NAME)
         else:
             self.db_path = db_path
         
@@ -69,10 +71,10 @@ class Database:
         return results
 
     def get_all_documents(self):
-        """Get everything including content."""
+        """Get everything including content and last_modified."""
         conn = self.get_connection()
         cursor = conn.cursor()
-        cursor.execute('SELECT id, path, filename, extension, content FROM documents')
+        cursor.execute('SELECT id, path, filename, extension, content, last_modified FROM documents')
         results = cursor.fetchall()
         conn.close()
         return results

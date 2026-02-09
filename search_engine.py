@@ -5,76 +5,81 @@ class SearchEngine:
     def __init__(self, db: Database):
         self.db = db
 
-    def search(self, query, filters=None, limit=20):
+    def search(self, query, filters=None, limit=20, exact_match=False, sort_by="relevance"):
         """
-        Perform a fuzzy search for the query.
+        Perform a search for the query.
         
         Args:
             query (str): The search string.
             filters (list): List of allowed extensions ['.docx', '.xlsx'] etc.
             limit (int): Max results to return.
+            exact_match (bool): If True, use strict substring matching.
+            sort_by (str): 'relevance', 'newest', 'oldest', 'name'.
             
         Returns:
             list: List of dictionaries with search results.
         """
-        # Fetch all candidate documents
-        # Optimization: In a real large-scale production app, we wouldn't load all text into memory.
-        # We might use FTS5 (SQLite Full Text Search) for exact words, then re-rank.
-        # But for "fuzzy" search (typos) across 10k files, we need to compare strings.
-        # We'll fetch all content. If memory is an issue, we'd need a more complex index (like n-grams).
-        
-        # Let's try a hybrid approach:
-        # 1. Fetch metadata + content.
-        # 2. Filter by extension if needed.
-        # 3. Score against filename AND content.
-        
         all_docs = self.db.get_all_documents()
         results = []
         
         # filters is a list of extensions e.g. ['.docx', '.xlsx']
         if filters:
-            # Normalize filters
             filters = set(f.lower() for f in filters)
         
-        for doc_id, path, filename, extension, content in all_docs:
+        lower_query = query.lower()
+
+        for doc_id, path, filename, extension, content, last_modified in all_docs:
             if filters and extension not in filters:
                 continue
             
-            # Score filename (higher weight for filename match)
-            # using WRatio for best partial/token set matching
-            filename_score = fuzz.WRatio(query, filename)
+            final_score = 0
             
-            # Score content
-            # Content might be huge, creating a token set ratio or partial ratio is expensive.
-            # Let's extract best snippet first? 
-            # Actually, standard process.extractOne is good but we need to scan the whole text.
-            # partial_ratio is good for finding needle in haystack.
+            if exact_match:
+                # Exact Match Logic
+                if lower_query in filename.lower():
+                    final_score = 100
+                elif content and lower_query in content.lower():
+                    final_score = 90
+                else:
+                    continue # No match
+            else:
+                # Fuzzy Match Logic
+                filename_score = fuzz.WRatio(query, filename)
+                content_score = 0
+                if content and query:
+                    content_score = fuzz.partial_ratio(lower_query, content.lower())
+                
+                final_score = max(filename_score, content_score)
+                if final_score < 50: # Threshold
+                    continue
+
+            snippet = self.get_snippet(content, query)
+            # Fetch last_modified for sorting if needed (not in current tuple, need to fetch or change query)
+            # Optimization: The current get_all_documents returns (id, path, filename, extension, content)
+            # We might need last_modified from DB. 
+            # Let's adjust get_all_documents in DB or fetch here? 
+            # Better to fetch it in get_all_documents.
             
-            content_score = 0
-            if content and query:
-                # Limit content scan to first N chars if too slow? 
-                # For now, let's try full partial_ratio.
-                # Optimization: Check if all query characters are roughly present? 
-                # Or just run partial_ratio.
-                content_score = fuzz.partial_ratio(query.lower(), content.lower())
-            
-            # Final score: Weighted average or Max?
-            # If filename matches perfectly, that's great. If content matches perfectly, also great.
-            final_score = max(filename_score, content_score)
-            
-            if final_score > 50: # Threshold
-                snippet = self.get_snippet(content, query)
-                results.append({
-                    'id': doc_id,
-                    'filename': filename,
-                    'path': path,
-                    'score': final_score,
-                    'type': extension,
-                    'snippet': snippet
-                })
+            results.append({
+                'id': doc_id,
+                'filename': filename,
+                'path': path,
+                'score': final_score,
+                'type': extension,
+                'snippet': snippet,
+                'last_modified': last_modified
+            })
         
-        # Sort by score descending
-        results.sort(key=lambda x: x['score'], reverse=True)
+        # Sort results
+        if sort_by == "newest":
+            results.sort(key=lambda x: x.get('last_modified', 0), reverse=True)
+        elif sort_by == "oldest":
+            results.sort(key=lambda x: x.get('last_modified', 0))
+        elif sort_by == "name":
+            results.sort(key=lambda x: x['filename'].lower())
+        else: # relevance
+            results.sort(key=lambda x: x['score'], reverse=True)
+            
         return results[:limit]
 
     def get_snippet(self, content, query, window=50):

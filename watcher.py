@@ -67,16 +67,20 @@ class FileEventHandler(FileSystemEventHandler):
             print(f"Watchdog delete error: {e}")
 
 class Watcher:
-    def __init__(self, db, root_path):
+    def __init__(self, db, folder_list):
         self.db = db
-        self.root_path = root_path
+        self.folder_list = folder_list
         self.observer = Observer()
         self.event_handler = FileEventHandler(db)
         
     def start(self):
-        self.observer.schedule(self.event_handler, self.root_path, recursive=True)
+        for folder in self.folder_list:
+            if os.path.exists(folder):
+                self.observer.schedule(self.event_handler, folder, recursive=True)
+                print(f"Watcher started on {folder}")
+            else:
+                print(f"Watcher skipped invalid folder: {folder}")
         self.observer.start()
-        print(f"Watcher started on {self.root_path}")
         
     def stop(self):
         self.observer.stop()
